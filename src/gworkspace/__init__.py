@@ -1,3 +1,3 @@
 """gworkspace - Google Workspace CLI for humans and agents (Gmail, Calendar, People, Drive)."""
 
-__version__ = "0.7.0"
+__version__ = "0.8.0"

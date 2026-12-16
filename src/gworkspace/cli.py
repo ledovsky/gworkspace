@@ -177,8 +177,30 @@ def cmd_cal_cancel(args):
 # People
 def cmd_people_search(args):
     from .people import people_search
-    creds = get_credentials(args.profile, required=("contacts", "directory"))
-    people_search(creds, args.query)
+    creds = get_credentials(args.profile, required=("contacts_read", "directory"))
+    people_search(creds, args.query, show_ids=args.ids)
+
+
+def cmd_people_show(args):
+    from .people import people_show
+    creds = get_credentials(args.profile, required=("contacts_read",))
+    people_show(creds, args.id)
+
+
+def cmd_people_update(args):
+    from .people import ContactEdit, people_update
+    try:
+        edit = ContactEdit.from_options(
+            birthday=args.birthday, clear_birthday=args.clear_birthday,
+            given_name=args.given_name, family_name=args.family_name,
+            company=args.company, job_title=args.job_title, note=args.note,
+            add_emails=args.add_email, remove_emails=args.remove_email,
+            add_phones=args.add_phone, remove_phones=args.remove_phone)
+    except ValueError as e:
+        print(f"Error: {e}", file=sys.stderr)
+        sys.exit(2)
+    creds = get_credentials(args.profile, required=("contacts",))
+    people_update(creds, args.id, edit, dry_run=args.dry_run)
 
 
 # Drive
@@ -368,7 +390,33 @@ def build_parser() -> argparse.ArgumentParser:
 
     p = people_sub.add_parser("search", parents=[_profile_parser()], help="Search contacts")
     p.add_argument("query", help="Name to search for")
+    p.add_argument("--ids", action="store_true",
+                   help="Show the contact id of saved contacts (for `people show` and `people update`)")
     p.set_defaults(func=cmd_people_search)
+
+    contact_id_help = "Contact id from `people search --ids` (people/c...)"
+    p = people_sub.add_parser("show", parents=[_profile_parser()],
+                              help="Show a saved contact: name, emails, phones, birthday, company, note")
+    p.add_argument("id", help=contact_id_help)
+    p.set_defaults(func=cmd_people_show)
+
+    p = people_sub.add_parser("update", parents=[_profile_parser()],
+                              help="Edit a saved contact; only the given fields change")
+    p.add_argument("id", help=contact_id_help)
+    g = p.add_mutually_exclusive_group()
+    g.add_argument("--birthday", default=None, metavar="DATE",
+                   help="YYYY-MM-DD, or MM-DD when the year is unknown")
+    g.add_argument("--clear-birthday", action="store_true", help="Remove the birthday")
+    p.add_argument("--given-name", default=None, help="First name")
+    p.add_argument("--family-name", default=None, help="Last name")
+    p.add_argument("--company", default=None, help='Company ("" clears it)')
+    p.add_argument("--job-title", default=None, help='Job title ("" clears it)')
+    p.add_argument("--note", default=None, help='Note, replaces the current one ("" clears it)')
+    for flag, what in (("email", "Email"), ("phone", "Phone")):
+        p.add_argument(f"--add-{flag}", action="append", default=[], help=f"{what} to add; repeatable")
+        p.add_argument(f"--remove-{flag}", action="append", default=[], help=f"{what} to remove; repeatable")
+    p.add_argument("--dry-run", action="store_true", help="Print the change, write nothing")
+    p.set_defaults(func=cmd_people_update)
 
     # ── drive ──────────────────────────────────────────────────────────────
     drive = top.add_parser("drive", help="Google Drive commands")

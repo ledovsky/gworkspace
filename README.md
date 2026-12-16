@@ -57,7 +57,7 @@ Scopes requested by `gworkspace auth`:
 |---|---|
 | `https://www.googleapis.com/auth/gmail.modify` | `gmail *`, `whoami`, the Zoom variant of `calendar create` |
 | `https://www.googleapis.com/auth/calendar` | `calendar *` |
-| `https://www.googleapis.com/auth/contacts.readonly` | `people search` |
+| `https://www.googleapis.com/auth/contacts` | `people *` (read-only until 0.8.0) |
 | `https://www.googleapis.com/auth/directory.readonly` | `people search` (Workspace directory) |
 | `https://www.googleapis.com/auth/drive` | `drive *` |
 
@@ -117,6 +117,9 @@ everything they were granted, and the commands that need the new scope fail fast
 ```
 Error: token for profile 'work' lacks https://www.googleapis.com/auth/drive; run `gworkspace auth --profile work` to re-consent with the current scopes
 ```
+
+Since 0.8.0 `auth` requests the full `contacts` scope instead of `contacts.readonly`. Older tokens keep
+working for `people search` and `people show`; only `people update` needs the new consent.
 
 Re-run `auth` for that profile and you are done. Commands never start a browser flow on their own,
 so an agent cannot hang on a consent prompt; a missing token is reported the same explicit way.
@@ -233,11 +236,34 @@ reschedule, and a cancelled event leaves its meeting in Zoom.
 ### People
 
 ```bash
-gworkspace people search --profile P "<name>"
+gworkspace people search --profile P "<name>" [--ids]
+gworkspace people show --profile P <contact-id>
+gworkspace people update --profile P <contact-id> [--birthday DATE | --clear-birthday] [--given-name N] [--family-name N]
+    [--add-email E] [--remove-email E] [--add-phone T] [--remove-phone T]
+    [--company C] [--job-title T] [--note TEXT] [--dry-run]
 ```
 
-Searches your contacts and the Workspace directory. Directory names are stored in one script
-(usually Latin); a short last-name fragment such as `petrov` is the most reliable query.
+`search` covers your saved contacts and the Workspace directory. Directory names are stored in one script
+(usually Latin); a short last-name fragment such as `petrov` is the most reliable query. `--ids` adds the
+contact id (`people/c...`) of saved contacts. Directory people have no id here: they cannot be edited.
+An account outside Workspace (gmail.com) has no directory; there `search` covers saved contacts only.
+
+```bash
+gworkspace people search --profile personal "petrova" --ids
+gworkspace people update --profile personal people/c123 --birthday 1990-03-14
+gworkspace people update --profile personal people/c123 --birthday 03-14    # year unknown
+gworkspace people update --profile personal people/c123 --clear-birthday
+gworkspace people update --profile personal people/c123 --add-phone "+7 900 000-00-00" --dry-run
+```
+
+- `update` changes only the fields you name and prints `old → new` for each; `--dry-run` writes nothing.
+- The email and phone options are repeatable. To replace a value, remove the old one and add the new one in
+  the same command. Phones are compared by their digits. Removing a value the contact does not have is an
+  error, and then nothing is written.
+- `--company ""`, `--job-title ""` and `--note ""` clear the field. With several organizations, the first one
+  is edited.
+- If the contact changes in Google during the command, the command stops with an error; run it again.
+- `search` uses a Google cache that can lag after an edit; check an edit with `show`.
 
 ### Drive
 

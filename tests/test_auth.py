@@ -55,3 +55,22 @@ def test_token_with_scope_passes_the_check(config_dir, monkeypatch):
     assert len(refreshed) == 1
     assert set(creds.scopes) == set(auth.ALL_SCOPES)
     assert json.loads((config_dir / "tokens" / "work.json").read_text())["scopes"] == auth.ALL_SCOPES
+
+
+READONLY = "https://www.googleapis.com/auth/contacts.readonly"
+
+
+def test_auth_requests_full_contacts_scope_only():
+    assert "https://www.googleapis.com/auth/contacts" in auth.ALL_SCOPES
+    assert READONLY not in auth.ALL_SCOPES
+
+
+def test_old_contacts_token_reads_but_does_not_write(config_dir):
+    assert auth.missing_scopes([READONLY], ("contacts_read",)) == []
+    assert auth.missing_scopes([auth.SCOPES["contacts"]], ("contacts_read", "contacts")) == []
+    assert auth.missing_scopes([], ("contacts_read",)) == [auth.SCOPES["contacts"]]
+    write_token(config_dir, "work", [READONLY])
+    with pytest.raises(auth.AuthError) as exc:
+        auth.get_credentials("work", required=("contacts",))
+    assert "lacks https://www.googleapis.com/auth/contacts;" in str(exc.value)
+    assert "gworkspace auth --profile work" in str(exc.value)

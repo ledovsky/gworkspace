@@ -18,11 +18,17 @@ from google_auth_oauthlib.flow import InstalledAppFlow
 SCOPES = {
     "gmail": "https://www.googleapis.com/auth/gmail.modify",
     "calendar": "https://www.googleapis.com/auth/calendar",
-    "contacts": "https://www.googleapis.com/auth/contacts.readonly",
+    "contacts": "https://www.googleapis.com/auth/contacts",
     "directory": "https://www.googleapis.com/auth/directory.readonly",
     "drive": "https://www.googleapis.com/auth/drive",
 }
 ALL_SCOPES = list(SCOPES.values())
+
+# Requirements that several scopes satisfy; the first one is named in the error. Tokens minted before
+# 0.8.0 have read-only contacts access: enough for `people search` and `people show`.
+READ_SCOPES = {
+    "contacts_read": (SCOPES["contacts"], "https://www.googleapis.com/auth/contacts.readonly"),
+}
 
 CONFIG_DIR = Path.home() / ".config" / "gworkspace"
 CREDS_FILE = CONFIG_DIR / "credentials.json"
@@ -54,15 +60,16 @@ def _require_client_secrets() -> None:
 
 
 def missing_scopes(granted, required) -> list[str]:
-    """Scopes (URLs) from the `required` scope names that are not in `granted` (URLs)."""
+    """Scopes (URLs) from the `required` names (SCOPES or READ_SCOPES) that `granted` (URLs) lacks."""
     granted = set(granted or [])
-    return [SCOPES[name] for name in required if SCOPES[name] not in granted]
+    accepted = [READ_SCOPES.get(name) or (SCOPES[name],) for name in required]
+    return [urls[0] for urls in accepted if not granted.intersection(urls)]
 
 
 def get_credentials(profile: str, required=()) -> Credentials:
     """Load and, when expired, refresh the token of `profile`.
 
-    `required` are scope names (keys of SCOPES) the calling command needs. A token lacking one of
+    `required` are scope names (keys of SCOPES or READ_SCOPES) the calling command needs. A token lacking one of
     them is rejected up front with an explicit message instead of a 403 deep inside the API call.
     Never starts a browser flow: that is `gworkspace auth`.
     """

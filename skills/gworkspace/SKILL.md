@@ -1,6 +1,6 @@
 ---
 name: gworkspace
-description: Use the `gworkspace` CLI to work with the user's Google accounts (Gmail, Calendar, People, Google Drive). Invoke when the user asks to read/send/archive/delete emails, list/create/accept/decline calendar events, check someone's availability, look up a contact's email, or list/search/read/download/upload Drive files and Google Docs. Multi-account via `--profile personal|work` (required on every command, no default).
+description: Use the `gworkspace` CLI to work with the user's Google accounts (Gmail, Calendar, People, Google Drive). Invoke when the user asks to read/send/archive/delete emails, list/create/accept/decline calendar events, check someone's availability, look up a contact's email, show or edit a saved contact (birthday, phone, email, note), or list/search/read/download/upload Drive files and Google Docs. Multi-account via `--profile personal|work` (required on every command, no default).
 ---
 
 # gworkspace skill
@@ -14,7 +14,7 @@ ask before running.
 
 - Email: read inbox, search messages, send, archive, delete
 - Calendar: list events, create events, check free/busy, accept/decline invites, reschedule
-- People: find someone's email address by name
+- People: find someone's email address by name; show and edit saved contacts, birthdays included
 - Drive: list recent files, search, read a Google Doc / Sheet / text file (also by a shared link),
   download, upload, create folders and documents
 
@@ -114,10 +114,26 @@ For "what is X doing on day Y?" try `list --calendar` first; on 403 fall back to
 ### People
 
 ```
-gworkspace people search --profile P "<name>"
+gworkspace people search --profile P "<name>" [--ids]
+gworkspace people show --profile P <contact-id>
+gworkspace people update --profile P <contact-id> --birthday YYYY-MM-DD|MM-DD
+gworkspace people update --profile P <contact-id> --clear-birthday
+gworkspace people update --profile P <contact-id> [--given-name N] [--family-name N] [--add-email E] [--remove-email E] [--add-phone T] [--remove-phone T] [--company C] [--job-title T] [--note TEXT] [--dry-run]
 ```
 
-Searches personal contacts and the Workspace directory.
+`search` covers saved contacts and the Workspace directory.
+
+**Editing a contact:**
+1. `people search "<name>" --ids` gives the id (`people/c...`). Lines marked `[directory]` cannot be edited.
+   If several saved contacts match, ask which one; never guess.
+2. `people show <id>` prints the current values. Ask before you replace or remove a value that the user did
+   not mention.
+3. `people update` changes only the named fields and prints `old → new`; report those lines.
+   Check with `show`, not `search`: the search cache lags.
+
+Use `MM-DD` when the user gives no birth year; do not invent one. Ask when day and month are ambiguous
+(`03/04`). `--note` replaces the whole note. To replace a phone or an email, pass `--remove-...` and
+`--add-...` together.
 
 **Transliteration:** Workspace directory profiles usually store names in Latin only; a query in
 another script (e.g. Cyrillic) returns nothing even when that is how the colleague writes their
